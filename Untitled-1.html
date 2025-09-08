@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Thời khóa biểu 2025</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root{
+      --header:#003366;
+      --accent:#e6f2ff;
+      --border:#d0d7de;
+      --text:#222;
+    }
+    body{
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      margin:20px;
+      background:#f5f7fb;
+      color:var(--text);
+    }
+    h1{
+      text-align:center;
+      color:var(--header);
+      margin-bottom:12px;
+    }
+    .controls{
+      display:flex;
+      gap:12px;
+      justify-content:center;
+      align-items:center;
+      margin-bottom:14px;
+    }
+    select{
+      padding:6px 10px;
+      font-size:14px;
+    }
+
+    /* Bảng lịch */
+    .t-wrap{
+      background:#fff;
+      padding:10px;
+      border-radius:8px;
+      box-shadow:0 6px 20px rgba(0,0,0,0.06);
+    }
+    table{
+      width:100%;
+      border-collapse:collapse;
+      table-layout:fixed; /* cột đều nhau */
+      font-size:14px;
+    }
+    th, td{
+      border:1px solid var(--border);
+      padding:10px;
+      text-align:center;
+      vertical-align:middle;
+      word-break:break-word;
+    }
+    th{
+      background:var(--header);
+      color:#fff;
+      font-weight:600;
+      white-space:nowrap;
+    }
+    td.slot{
+      width:120px;
+      font-weight:600;
+      background:#fafbfc;
+    }
+    td.cell{
+      min-height:88px;
+      height:88px;
+    }
+
+    .subject {
+      background:var(--accent);
+      padding:8px;
+      border-radius:6px;
+      display:inline-block;
+      text-align:left;
+      width:100%;
+      box-sizing:border-box;
+      line-height:1.2;
+    }
+    .subject strong{ color:var(--header); display:block; margin-bottom:4px; }
+    .subject .meta{ font-size:13px; color:#333; }
+    .subject .small{ font-size:12px; color:#444; margin-top:6px; display:block; }
+
+    /* responsive */
+    @media (max-width:900px){
+      th, td { padding:8px; font-size:13px; }
+      .subject { font-size:13px; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Thời khóa biểu của My</h1>
+
+  <div class="controls">
+    <label for="weekSelect">Chọn tuần:</label>
+    <select id="weekSelect" aria-label="Chọn tuần (ngày bắt đầu → ngày kết thúc)"></select>
+  </div>
+
+  <div class="t-wrap">
+    <table aria-label="Thời khóa biểu tuần">
+      <thead>
+        <tr>
+          <th>Tiết</th>
+          <th>Thứ 2</th>
+          <th>Thứ 3</th>
+          <th>Thứ 4</th>
+          <th>Thứ 5</th>
+          <th>Thứ 6</th>
+          <th>Thứ 7</th>
+          <th>Chủ Nhật</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    // --- cấu hình slot theo ảnh gốc (gộp khung)
+    // order sẽ là thứ tự hàng trong bảng
+    const slotGroups = [
+      { id: "1-3", label: "1–3", time: "06:30 - 09:00" },
+      { id: "7-9", label: "7–9", time: "12:30 - 15:00" },
+      { id: "13-16", label: "13–16", time: "17:50 - 21:05" },
+      // CN riêng (13) như trong ảnh có 13 (17:50-18:40) trên CN
+    ];
+
+    // --- dữ liệu môn học chính xác (theo bảng bạn cung cấp)
+    // day: 1=Thứ 2, 2=Thứ 3, 3=Thứ 4, 4=Thứ 5, 5=Thứ 6, 6=Thứ 7, 7=Chủ nhật
+    // lưu mỗi session riêng để dễ check tuần
+    const sessions = [
+      // Giáo dục học đại cương - Lương Phúc Đức
+      { name:"Giáo dục học đại cương", teacher:"Lương Phúc Đức",
+        day:2, slot:"1-3", from:"2025-09-16", to:"2025-11-18", room:"PHLA.C.003", campus:"PHLA" },
+
+      // Giáo dục học đại cương - CN (13)
+      { name:"Giáo dục học đại cương", teacher:"Lương Phúc Đức",
+        day:7, slot:"13-16", from:"2025-09-21", to:"2025-10-19", room:"VLE", campus:"ADV", note: "Tiết 13–13 (17:50–18:40)" },
+
+      // Giáo dục học đại cương - Thứ 2 (13-15)
+      { name:"Giáo dục học đại cương", teacher:"Lương Phúc Đức",
+        day:1, slot:"13-16", from:"2025-09-22", to:"2025-10-20", room:"VLE", campus:"ADV", note: "Tiết 13–13 (17:50–18:40)" },
+
+      // Nghề Giáo viên mầm non - Nguyễn Thị Ngọc Châu (T2 & T3, 1-3)
+      { name:"Nghề Giáo viên mầm non", teacher:"Nguyễn Thị Ngọc Châu",
+        day:2, slot:"7-9", from:"2025-09-16", to:"2025-12-09", room:"PHLA.C.002", campus:"PHLA" },
+      { name:"Nghề Giáo viên mầm non", teacher:"Nguyễn Thị Ngọc Châu",
+        day:2, slot:"7-9", from:"2025-12-16", to:"2025-12-16", room:"PHLA.C.002", campus:"PHLA", note: "Tiết 7–7 (12:30–13:10)" },
+
+      // Tiếng Việt trong GD mầm non - Phạm Hải Lê (T4 & T5, 7-9)
+      { name:"Tiếng Việt trong GD mầm non", teacher:"Phạm Hải Lê",
+        day:4, slot:"7-9", from:"2025-09-18", to:"2025-11-27", room:"PHLA.C.002", campus:"PHLA" },
+      { name:"Tiếng Việt trong GD mầm non", teacher:"Phạm Hải Lê",
+        day:4, slot:"7-9", from:"2025-12-04", to:"2025-12-04", room:"PHLA.C.002", campus:"PHLA", note: "Tiết 7–8 (12:30–14:10)" },
+
+      // Giải phẫu – Sinh lý trẻ mầm non - Phạm Minh Trường
+      { name:"Giải phẫu – Sinh lý trẻ mầm non", teacher:"Phạm Minh Trường",
+        day:5, slot:"1-3", from:"2025-09-19", to:"2025-10-17", room:"PHLA.C.001", campus:"PHLA" },
+
+      { name:"Giải phẫu – Sinh lý trẻ mầm non", teacher:"Phạm Minh Trường",
+        day:2, slot:"13-16", from:"2025-09-23", to:"2025-10-14", room:"VLE", campus:"ADV", note:"Kéo dài đến 21:05" },
+
+      { name:"Giải phẫu – Sinh lý trẻ mầm non", teacher:"Phạm Minh Trường",
+        day:2, slot:"13-16", from:"2025-10-21", to:"2025-10-21", room:"VLE", campus:"ADV", note:"Tiết 13–15 (17:50–20:40)"},
+
+      { name:"Giải phẫu – Sinh lý trẻ mầm non", teacher:"Phạm Minh Trường",
+        day:5, slot:"1-3", from:"2025-10-24", to:"2025-10-24", room:"PHLA.C.001", campus:"PHLA", note:"Tiết 1–2 (06:30–08:10)" }
+    ];
+
+    // --- hàm tiện ích
+    function toDate(dstr){ // "yyyy-mm-dd" -> Date (00:00 local)
+      const p = dstr.split("-").map(x => parseInt(x,10));
+      return new Date(p[0], p[1]-1, p[2]);
+    }
+    function overlaps(weekStart, weekEnd, sFrom, sTo){
+      return !(toDate(sTo) < weekStart || toDate(sFrom) > weekEnd);
+    }
+    function fmtDate(d){
+      return d.toLocaleDateString("vi-VN", {day:"2-digit", month:"2-digit"});
+    }
+
+    // --- tạo danh sách tuần (bắt đầu từ T2 08/09/2025 để cover)
+    function generateWeeks(startDateStr="2025-09-08", endDateStr="2025-12-31"){
+      const start = toDate(startDateStr);
+      // ensure start is Monday (Thứ 2)
+      while (start.getDay() !== 1) start.setDate(start.getDate()+1);
+      const end = toDate(endDateStr);
+      const weeks = [];
+      let cur = new Date(start);
+      while (cur <= end){
+        const s = new Date(cur);
+        const e = new Date(cur); e.setDate(e.getDate()+6);
+        weeks.push({start: s, end: e});
+        cur.setDate(cur.getDate()+7);
+      }
+      return weeks;
+    }
+
+    const weeks = generateWeeks();
+    const weekSelect = document.getElementById("weekSelect");
+    const tbody = document.getElementById("tbody");
+
+    // render dropdown (chỉ ngày → ngày)
+    weeks.forEach((w,i) => {
+      const opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = `${fmtDate(w.start)} - ${fmtDate(w.end)}`;
+      weekSelect.appendChild(opt);
+    });
+
+    // render trống skeleton theo slotGroups
+    function renderEmptySkeleton(){
+      tbody.innerHTML = "";
+      slotGroups.forEach(g => {
+        const tr = document.createElement("tr");
+        const tdSlot = document.createElement("td");
+        tdSlot.className = "slot";
+        tdSlot.innerHTML = `<div>${g.label}</div><div style="font-size:12px;color:#555;margin-top:6px">${g.time}</div>`;
+        tr.appendChild(tdSlot);
+        // 7 ngày (Thứ2..CN)
+        for(let d=1; d<=7; d++){
+          const td = document.createElement("td");
+          td.className = "cell";
+          // data attributes for debugging/lookup
+          td.dataset.day = d;
+          td.dataset.slot = g.id;
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      });
+    }
+
+    // render tuần (lọc sessions theo tuần)
+    function renderWeek(index){
+      renderEmptySkeleton();
+      const week = weeks[index];
+      // đi qua tất cả sessions, nếu session overlap với tuần -> hiển thị vào ô tương ứng
+      sessions.forEach(sess => {
+        if (!overlaps(week.start, week.end, sess.from, sess.to)) return;
+        // tìm row index của slotGroup
+        const rowIndex = slotGroups.findIndex(g => g.id === sess.slot || (g.id==="1-3" && sess.slot==="1-2")); // treat 1-2 inside 1-3
+        if (rowIndex === -1) return;
+        // trong tbody lấy hàng rowIndex, cột day
+        const row = tbody.children[rowIndex];
+        const dayCol = sess.day; // 1..7
+        // td index in tr: first td is slot, so child at index = dayCol
+        const td = row.children[dayCol];
+        // nếu ô đã có nội dung (rare), append as stacked
+        const html = [];
+        html.push(`<div class="subject">`);
+        html.push(`<strong>${sess.name}</strong>`);
+        html.push(`<div class="meta">GV: ${sess.teacher || "—"}</div>`);
+        html.push(`<div class="meta">Phòng: ${sess.room || "—"} • ${sess.campus || ""}</div>`);
+        // hiển thị thời gian dựa trên slot nhóm, nếu session có note thì show note
+        const group = slotGroups[rowIndex];
+        if (sess.note){
+          html.push(`<span class="small">${sess.note}</span>`);
+        } else {
+          html.push(`<span class="small">${group.time}</span>`);
+        }
+        // hiển thị khoảng ngày
+        html.push(`<span class="small">${fmtDate(toDate(sess.from))} → ${fmtDate(toDate(sess.to))}</span>`);
+        html.push(`</div>`);
+        if (td.innerHTML.trim()){
+          td.innerHTML += "<div style='height:6px'></div>" + html.join("");
+        } else {
+          td.innerHTML = html.join("");
+        }
+      });
+
+      // nếu muốn, tô màu ô nếu có nội dung (nhìn rõ hơn)
+      Array.from(tbody.querySelectorAll("td.cell")).forEach(td=>{
+        if (td.innerHTML.trim()) td.style.background = "#fbfdff";
+      });
+
+      // Update header day labels to show actual calendar dates for chosen week
+      const theadRow = document.querySelector("table thead tr");
+      // keep first th (Tiết), then replace next seven with dates T2..CN
+      // remove existing 7 ths after first
+      // We will reconstruct header cells for date display (to preserve layout)
+      const newHead = ["Tiết"];
+      for(let d=0; d<7; d++){
+        const dt = new Date(week.start);
+        dt.setDate(dt.getDate() + d);
+        const dow = ["Thứ 2","Thứ 3","Thứ 4","Thứ 5","Thứ 6","Thứ 7","CN"][d];
+        newHead.push(`${dow}<br><small style="color:#fff;opacity:0.9">${fmtDate(dt)}</small>`);
+      }
+      // apply to header ths
+      const ths = theadRow.querySelectorAll("th");
+      for(let i=0;i<newHead.length;i++){
+        ths[i].innerHTML = newHead[i];
+      }
+    }
+
+    // sự kiện chọn tuần
+    weekSelect.addEventListener("change", (e)=>{
+      renderWeek(parseInt(e.target.value,10));
+    });
+
+    // set default week = tuần có ngày đầu tiên của sessions (hoặc tuần hôm nay nếu rơi vào khoảng)
+    function defaultWeekIndex(){
+      // try to find week that contains 2025-09-16 (bắt đầu nhiều môn)
+      const preferred = toDate("2025-09-16");
+      const idx = weeks.findIndex(w => preferred >= w.start && preferred <= w.end);
+      if (idx>=0) return idx;
+      // fallback: today
+      const today = new Date();
+      const idx2 = weeks.findIndex(w => today >= w.start && today <= w.end);
+      return idx2>=0?idx2:0;
+    }
+
+    // init
+    weekSelect.value = defaultWeekIndex();
+    renderWeek(parseInt(weekSelect.value,10));
+
+  </script>
+
+</body>
+</html>
